@@ -80,12 +80,35 @@ Watch mode rechecks every 1, 5, or 15 minutes while the tab is open and lists al
 
 ## Screenshots
 
-Add images here before you submit. Useful shots:
+Taken from a live run on Dec 9, 2026 with the default wallet plus four pasted mints (JUP, BONK, WIF, and a new long-tail token). Every number came from Solana RPC and the CoinGecko API at that moment, so they will differ when you run it.
 
-1. The form, summary cards, and alerts feed
-2. A token detail drawer (price, GT score, holders, pools)
-3. The API calls panel (paths only, no key)
-4. Watch mode with the new-alerts feed
+1. Wallet and mint input
+
+   ![Wallet and mint input](docs/screenshots/01-wallet-and-mints.png)
+
+2. Summary cards and alerts feed
+
+   ![Summary cards and alerts](docs/screenshots/02-summary-and-alerts.png)
+
+3. Holdings table with CoinGecko prices
+
+   ![Holdings table](docs/screenshots/03-holdings.png)
+
+4. Token detail drawer (price, GT score, holders, holder distribution)
+
+   ![Token detail drawer](docs/screenshots/04-token-drawer.png)
+
+5. Top pools in the drawer (reserve, 24h volume, pool age, 24h transactions)
+
+   ![Top pools](docs/screenshots/05-token-drawer-pools.png)
+
+6. API calls panel (paths only, no key)
+
+   ![API calls panel](docs/screenshots/06-api-calls.png)
+
+7. Watch mode with the new-alerts feed
+
+   ![Watch mode](docs/screenshots/07-watch-mode.png)
 
 ## Hackathon
 
