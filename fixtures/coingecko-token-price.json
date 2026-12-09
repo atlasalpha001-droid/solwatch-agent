@@ -1,0 +1,12 @@
+{
+  "data": {
+    "id": "fixture-simple-token-price",
+    "type": "simple_token_price",
+    "attributes": {
+      "token_prices": {
+        "So11111111111111111111111111111111111111112": "150.25",
+        "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": "1.00"
+      }
+    }
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "context": { "slot": 1 },
+  "value": [
+    {
+      "pubkey": "26CMzY9UzsbTGunzzdADVzP88KhAzhsixV5bRk4vQYCr",
+      "account": {
+        "data": {
+          "program": "spl-token",
+          "parsed": {
+            "info": {
+              "mint": "9Pfync3ejPC9eHqVzq3nYQJAhyhjqpnB9UsaSfLxpump",
+              "tokenAmount": {
+                "amount": "0",
+                "decimals": 6,
+                "uiAmount": 0,
+                "uiAmountString": "0"
+              }
+            },
+            "type": "account"
+          },
+          "space": 165
+        }
+      }
+    },
+    {
+      "pubkey": "AccountA",
+      "account": {
+        "data": {
+          "parsed": {
+            "info": {
+              "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+              "tokenAmount": {
+                "amount": "1500000",
+                "decimals": 6,
+                "uiAmount": 1.5,
+                "uiAmountString": "1.5"
+              }
+            },
+            "type": "account"
+          }
+        }
+      }
+    },
+    {
+      "pubkey": "AccountB",
+      "account": {
+        "data": {
+          "parsed": {
+            "info": {
+              "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+              "tokenAmount": {
+                "amount": "2500000",
+                "decimals": 6,
+                "uiAmount": 2.5,
+                "uiAmountString": "2.5"
+              }
+            },
+            "type": "account"
+          }
+        }
+      }
+    }
+  ]
+}
