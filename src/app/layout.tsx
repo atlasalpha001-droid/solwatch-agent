@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "SolWatch Agent",
-  description: "Read a Solana wallet and price its tokens with CoinGecko.",
+  description: "Read a Solana wallet, price its tokens with CoinGecko, and explain the alerts.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

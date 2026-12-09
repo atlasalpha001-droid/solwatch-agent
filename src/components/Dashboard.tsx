@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { shortAddress } from "@/lib/address";
 import { formatAmount, formatUsd } from "@/lib/format";
-import type { AnalyzeResult, Holding } from "@/lib/types";
+import type { Alert, AnalyzeResult, Holding, Severity } from "@/lib/types";
 
 const EXAMPLE_WALLET = "HgvMmQinsHLi7pAVEA5Zu7VNQepWBkTrCn8WHBm2SWpC";
 
@@ -50,8 +50,9 @@ export function Dashboard() {
         <p className="text-sm font-medium text-emerald-400">CoinGecko Long Tail · Solana</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight">SolWatch Agent</h1>
         <p className="mt-3 max-w-2xl text-zinc-300">
-          Paste a Solana wallet. The server reads SOL and SPL tokens, then asks CoinGecko for a
-          USD price. The API key stays on the server.
+          Paste a Solana wallet. The server reads SOL and SPL tokens, prices them with CoinGecko,
+          and writes plain-English alerts from pool, holder, and price data. The API key stays on
+          the server.
         </p>
       </header>
 
@@ -115,6 +116,32 @@ function Results({ result }: { result: AnalyzeResult }) {
   return (
     <div className="mt-8 space-y-6">
       <section className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
+        <h2 className="text-lg font-semibold">Summary</h2>
+        <p className="mt-1 text-xs uppercase tracking-wide text-zinc-500">
+          {result.summary.source === "llm" ? "Model summary" : "Template summary"}
+        </p>
+        <p className="mt-2 text-sm leading-6 text-zinc-200">{result.summary.text}</p>
+      </section>
+
+      <section className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
+        <h2 className="text-lg font-semibold">Alerts</h2>
+        <p className="mt-1 text-sm text-zinc-400">
+          Each line uses the thresholds in the rules config. Sorted with risk first.
+        </p>
+        {result.alerts.length === 0 ? (
+          <p className="mt-3 text-sm text-zinc-300">No alerts.</p>
+        ) : (
+          <ul className="mt-4 space-y-2">
+            {result.alerts.map((alert) => (
+              <li key={alert.id}>
+                <AlertRow alert={alert} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold">Holdings</h2>
@@ -152,7 +179,11 @@ function Results({ result }: { result: AnalyzeResult }) {
               </thead>
               <tbody>
                 {result.holdings.map((holding) => (
-                  <HoldingRow key={`${holding.mint}-${holding.amount ?? "mint"}`} holding={holding} />
+                  <HoldingRow
+                    key={`${holding.mint}-${holding.amount ?? "mint"}`}
+                    holding={holding}
+                    severity={topSeverity(result.alerts, holding.mint)}
+                  />
                 ))}
               </tbody>
             </table>
@@ -183,7 +214,32 @@ function Results({ result }: { result: AnalyzeResult }) {
   );
 }
 
-function HoldingRow({ holding }: { holding: Holding }) {
+const SEVERITY_STYLE: Record<Severity, string> = {
+  risk: "border-rose-900 bg-rose-950 text-rose-100",
+  watch: "border-amber-900 bg-amber-950 text-amber-100",
+  info: "border-zinc-700 bg-zinc-800 text-zinc-200",
+};
+
+function topSeverity(alerts: Alert[], mint: string): Severity | null {
+  if (alerts.some((alert) => alert.mint === mint && alert.severity === "risk")) return "risk";
+  if (alerts.some((alert) => alert.mint === mint && alert.severity === "watch")) return "watch";
+  if (alerts.some((alert) => alert.mint === mint && alert.severity === "info")) return "info";
+  return null;
+}
+
+function AlertRow({ alert }: { alert: Alert }) {
+  return (
+    <div className={`rounded-xl border px-3 py-2 ${SEVERITY_STYLE[alert.severity]}`}>
+      <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wide">
+        <span>{alert.severity}</span>
+        <span>{alert.symbol}</span>
+      </div>
+      <p className="mt-1 text-sm normal-case tracking-normal">{alert.reason}</p>
+    </div>
+  );
+}
+
+function HoldingRow({ holding, severity }: { holding: Holding; severity: Severity | null }) {
   return (
     <tr className="border-b border-zinc-800/80 last:border-0">
       <td className="py-3 pr-4">
@@ -198,9 +254,15 @@ function HoldingRow({ holding }: { holding: Holding }) {
             </div>
           )}
           <div>
-            <div className="font-medium text-zinc-50">
-              {holding.symbol}{" "}
-              <span className="font-normal text-zinc-400">{holding.name}</span>
+            <div className="flex flex-wrap items-center gap-2 font-medium text-zinc-50">
+              <span>
+                {holding.symbol} <span className="font-normal text-zinc-400">{holding.name}</span>
+              </span>
+              {severity ? (
+                <span className={`rounded-full border px-2 py-0.5 text-[11px] uppercase ${SEVERITY_STYLE[severity]}`}>
+                  {severity}
+                </span>
+              ) : null}
             </div>
             <div className="font-mono text-xs text-zinc-500">
               {holding.isNativeSol ? "Native SOL" : shortAddress(holding.mint)}

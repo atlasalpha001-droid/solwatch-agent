@@ -6,6 +6,15 @@
       "token_prices": {
         "So11111111111111111111111111111111111111112": "150.25",
         "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": "1.00"
+      },
+      "h24_volume_usd": {
+        "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": "1000.5"
+      },
+      "h24_price_change_percentage": {
+        "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": "-0.21"
+      },
+      "total_reserve_in_usd": {
+        "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": "50000"
       }
     }
   }

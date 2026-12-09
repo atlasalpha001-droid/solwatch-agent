@@ -1,0 +1,208 @@
+[
+  {
+    "name": "token missing from CoinGecko",
+    "overrides": {
+      "symbol": "GONE",
+      "foundOnCoinGecko": false,
+      "priceUsd": null,
+      "valueUsd": null,
+      "priceChangeH24Pct": null,
+      "volumeH24Usd": null,
+      "totalReserveUsd": null,
+      "gtScore": null,
+      "holdersCount": null,
+      "top10Pct": null,
+      "pools": []
+    },
+    "codes": ["not-listed"]
+  },
+  {
+    "name": "very low liquidity",
+    "overrides": {
+      "symbol": "DUST",
+      "valueUsd": 10,
+      "totalReserveUsd": 500,
+      "volumeH24Usd": 50,
+      "pools": [
+        {
+          "address": "pool-dust",
+          "name": "DUST / SOL",
+          "reserveUsd": 500,
+          "volumeH24Usd": 50,
+          "priceChangeH24Pct": 1,
+          "createdAt": "2020-01-01T00:00:00Z",
+          "txH24": null
+        }
+      ]
+    },
+    "codes": ["low-liquidity"]
+  },
+  {
+    "name": "liquidity under the watch line",
+    "overrides": {
+      "symbol": "THIN",
+      "valueUsd": 10,
+      "totalReserveUsd": 5000,
+      "volumeH24Usd": 100,
+      "pools": [
+        {
+          "address": "pool-thin",
+          "name": "THIN / SOL",
+          "reserveUsd": 5000,
+          "volumeH24Usd": 100,
+          "priceChangeH24Pct": 1,
+          "createdAt": "2020-01-01T00:00:00Z",
+          "txH24": null
+        }
+      ]
+    },
+    "codes": ["low-liquidity"]
+  },
+  {
+    "name": "liquidity exactly on the watch line",
+    "overrides": {
+      "symbol": "LINE",
+      "valueUsd": 100,
+      "amount": 100,
+      "totalReserveUsd": 10000,
+      "volumeH24Usd": 1000,
+      "pools": [
+        {
+          "address": "pool-line",
+          "name": "LINE / SOL",
+          "reserveUsd": 10000,
+          "volumeH24Usd": 1000,
+          "priceChangeH24Pct": 1,
+          "createdAt": "2020-01-01T00:00:00Z",
+          "txH24": null
+        }
+      ]
+    },
+    "codes": ["no-threshold"]
+  },
+  {
+    "name": "holding large versus liquidity",
+    "overrides": {
+      "symbol": "BIG",
+      "valueUsd": 10000,
+      "amount": 10000,
+      "totalReserveUsd": 20000,
+      "volumeH24Usd": 1000,
+      "pools": [
+        {
+          "address": "pool-big",
+          "name": "BIG / SOL",
+          "reserveUsd": 20000,
+          "volumeH24Usd": 1000,
+          "priceChangeH24Pct": 1,
+          "createdAt": "2020-01-01T00:00:00Z",
+          "txH24": null
+        }
+      ]
+    },
+    "codes": ["holdings-vs-liquidity"]
+  },
+  {
+    "name": "sharp 24h price move",
+    "overrides": { "symbol": "JUMP", "priceChangeH24Pct": 60 },
+    "codes": ["price-move"]
+  },
+  {
+    "name": "moderate 24h price move",
+    "overrides": { "symbol": "DRIFT", "priceChangeH24Pct": -25 },
+    "codes": ["price-move"]
+  },
+  {
+    "name": "volume high versus liquidity",
+    "overrides": {
+      "symbol": "BUSY",
+      "volumeH24Usd": 400000,
+      "pools": [
+        {
+          "address": "pool-busy",
+          "name": "BUSY / SOL",
+          "reserveUsd": 100000,
+          "volumeH24Usd": 400000,
+          "priceChangeH24Pct": 1,
+          "createdAt": "2020-01-01T00:00:00Z",
+          "txH24": null
+        }
+      ]
+    },
+    "codes": ["volume-spike"]
+  },
+  {
+    "name": "pool created inside the window",
+    "now": "2026-06-01T00:00:00Z",
+    "overrides": {
+      "symbol": "NEW",
+      "pools": [
+        {
+          "address": "pool-new",
+          "name": "NEW / SOL",
+          "reserveUsd": 100000,
+          "volumeH24Usd": 1000,
+          "priceChangeH24Pct": 1,
+          "createdAt": "2026-05-31T00:00:00Z",
+          "txH24": null
+        }
+      ]
+    },
+    "codes": ["new-pool"]
+  },
+  {
+    "name": "top 10 wallets above the risk line",
+    "overrides": { "symbol": "WHALE", "top10Pct": 85 },
+    "codes": ["holder-concentration"]
+  },
+  {
+    "name": "top 10 wallets above the watch line",
+    "overrides": { "symbol": "CROWD", "top10Pct": 45 },
+    "codes": ["holder-concentration"]
+  },
+  {
+    "name": "low GeckoTerminal score",
+    "overrides": { "symbol": "LOW", "gtScore": 30 },
+    "codes": ["low-gt-score"]
+  },
+  {
+    "name": "no line crossed",
+    "overrides": { "symbol": "GOOD" },
+    "codes": ["no-threshold"]
+  },
+  {
+    "name": "native SOL",
+    "overrides": {
+      "mint": "native-sol",
+      "symbol": "SOL",
+      "name": "Solana",
+      "isNativeSol": true,
+      "pools": [],
+      "gtScore": null,
+      "top10Pct": null
+    },
+    "codes": ["native-sol"]
+  },
+  {
+    "name": "several lines at once",
+    "overrides": {
+      "symbol": "STACK",
+      "priceChangeH24Pct": 60,
+      "top10Pct": 90,
+      "valueUsd": 10,
+      "volumeH24Usd": 50,
+      "pools": [
+        {
+          "address": "pool-stack",
+          "name": "STACK / SOL",
+          "reserveUsd": 500,
+          "volumeH24Usd": 50,
+          "priceChangeH24Pct": 60,
+          "createdAt": "2020-01-01T00:00:00Z",
+          "txH24": null
+        }
+      ]
+    },
+    "codes": ["low-liquidity", "price-move", "holder-concentration"]
+  }
+]

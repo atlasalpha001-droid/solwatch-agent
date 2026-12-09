@@ -10,3 +10,12 @@ export const MAX_DIRECT_MINTS = 50;
  */
 export const TOKEN_PRICE_BATCH = 100;
 export const TOKEN_MULTI_BATCH = 50;
+
+/** Token info and top-pool calls. Prices still run for every token. */
+export const MAX_DETAILED_TOKENS = 20;
+
+/** Parallel CoinGecko info and pool requests. */
+export const DETAIL_CONCURRENCY = 3;
+
+/** Pools kept per token for the page and the rules. */
+export const MAX_POOLS_KEPT = 10;

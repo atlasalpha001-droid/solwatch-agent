@@ -36,8 +36,13 @@ test("simple price fixture reads solana.usd", () => {
 
 test("token price fixture reads onchain token_prices", () => {
   const prices = parseTokenPrices(loadFixture("coingecko-token-price.json"));
-  assert.equal(prices.get("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v")?.priceUsd, 1);
+  const usdc = prices.get("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
+  assert.equal(usdc?.priceUsd, 1);
+  assert.equal(usdc?.priceChangeH24Pct, -0.21);
+  assert.equal(usdc?.volumeH24Usd, 1000.5);
+  assert.equal(usdc?.totalReserveUsd, 50000);
   assert.equal(prices.get("So11111111111111111111111111111111111111112")?.priceUsd, 150.25);
+  assert.equal(prices.get("So11111111111111111111111111111111111111112")?.priceChangeH24Pct, null);
 });
 
 test("tokens multi fixture reads name and symbol", () => {

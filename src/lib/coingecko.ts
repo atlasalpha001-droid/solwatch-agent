@@ -5,6 +5,35 @@ import { TOKEN_MULTI_BATCH, TOKEN_PRICE_BATCH } from "./limits";
 
 export type TokenPrice = {
   priceUsd: number;
+  priceChangeH24Pct: number | null;
+  volumeH24Usd: number | null;
+  totalReserveUsd: number | null;
+};
+
+export type TokenInfo = {
+  address: string;
+  name: string | null;
+  symbol: string | null;
+  imageUrl: string | null;
+  gtScore: number | null;
+  holdersCount: number | null;
+  top10Pct: number | null;
+  holderDistribution: Record<string, string> | null;
+};
+
+export type PoolSnapshot = {
+  address: string;
+  name: string;
+  reserveUsd: number | null;
+  volumeH24Usd: number | null;
+  priceChangeH24Pct: number | null;
+  createdAt: string | null;
+  txH24: {
+    buys: number;
+    sells: number;
+    buyers: number;
+    sellers: number;
+  } | null;
 };
 
 export type TokenMeta = {
@@ -80,12 +109,81 @@ export function parseTokenPrices(payload: unknown): Map<string, TokenPrice> {
     throw new AppError("CoinGecko token price response was not in the expected shape.", 502);
   }
 
+  const changes = asRecord(attributes.h24_price_change_percentage);
+  const volumes = asRecord(attributes.h24_volume_usd);
+  const reserves = asRecord(attributes.total_reserve_in_usd);
   const prices = new Map<string, TokenPrice>();
   for (const [address, raw] of Object.entries(tokenPrices)) {
     const priceUsd = asNumber(raw);
-    if (priceUsd != null) prices.set(address, { priceUsd });
+    if (priceUsd == null) continue;
+    prices.set(address, {
+      priceUsd,
+      priceChangeH24Pct: asNumber(changes?.[address]),
+      volumeH24Usd: asNumber(volumes?.[address]),
+      totalReserveUsd: asNumber(reserves?.[address]),
+    });
   }
   return prices;
+}
+
+export function parseTokenInfo(payload: unknown): TokenInfo | null {
+  const attributes = asRecord(asRecord(asRecord(payload)?.data)?.attributes);
+  if (!attributes || typeof attributes.address !== "string") return null;
+  const holders = asRecord(attributes.holders);
+  const distribution = asRecord(holders?.distribution_percentage);
+  const holderDistribution: Record<string, string> = {};
+  if (distribution) {
+    for (const [key, value] of Object.entries(distribution)) {
+      if (typeof value === "string" || typeof value === "number") holderDistribution[key] = String(value);
+    }
+  }
+  const imageUrl = attributes.image_url;
+  return {
+    address: attributes.address,
+    name: typeof attributes.name === "string" ? attributes.name : null,
+    symbol: typeof attributes.symbol === "string" ? attributes.symbol : null,
+    imageUrl: typeof imageUrl === "string" && imageUrl ? imageUrl : null,
+    gtScore: asNumber(attributes.gt_score),
+    holdersCount: holders ? asNumber(holders.count) : null,
+    top10Pct: asNumber(distribution?.top_10),
+    holderDistribution: Object.keys(holderDistribution).length > 0 ? holderDistribution : null,
+  };
+}
+
+export function parsePools(payload: unknown): PoolSnapshot[] {
+  const data = asRecord(payload)?.data;
+  if (!Array.isArray(data)) {
+    throw new AppError("CoinGecko pool response was not in the expected shape.", 502);
+  }
+
+  const pools: PoolSnapshot[] = [];
+  for (const item of data) {
+    const attributes = asRecord(asRecord(item)?.attributes);
+    if (!attributes) continue;
+    const address = attributes.address;
+    const name = attributes.name;
+    if (typeof address !== "string" || typeof name !== "string") continue;
+    const volume = asRecord(attributes.volume_usd);
+    const change = asRecord(attributes.price_change_percentage);
+    const tx = asRecord(asRecord(attributes.transactions)?.h24);
+    pools.push({
+      address,
+      name,
+      reserveUsd: asNumber(attributes.reserve_in_usd),
+      volumeH24Usd: asNumber(volume?.h24),
+      priceChangeH24Pct: asNumber(change?.h24),
+      createdAt: typeof attributes.pool_created_at === "string" ? attributes.pool_created_at : null,
+      txH24: tx
+        ? {
+            buys: asNumber(tx.buys) ?? 0,
+            sells: asNumber(tx.sells) ?? 0,
+            buyers: asNumber(tx.buyers) ?? 0,
+            sellers: asNumber(tx.sellers) ?? 0,
+          }
+        : null,
+    });
+  }
+  return pools;
 }
 
 export function parseTokenMetas(payload: unknown): Map<string, TokenMeta> {
@@ -129,7 +227,9 @@ export async function fetchTokenPrices(
 ): Promise<Map<string, TokenPrice>> {
   const prices = new Map<string, TokenPrice>();
   for (const group of chunks(mints, TOKEN_PRICE_BATCH)) {
-    const path = `/onchain/simple/networks/solana/token_price/${group.join(",")}`;
+    const path =
+      `/onchain/simple/networks/solana/token_price/${group.join(",")}` +
+      "?include_24hr_vol=true&include_24hr_price_change=true&include_total_reserve_in_usd=true";
     const payload = await cgGet(path, endpoints);
     for (const [address, price] of parseTokenPrices(payload)) {
       prices.set(address, price);
@@ -151,4 +251,25 @@ export async function fetchTokenMetas(
     }
   }
   return metas;
+}
+
+async function cgGetOrNull(pathWithQuery: string, endpoints: string[]): Promise<unknown | null> {
+  try {
+    return await cgGet(pathWithQuery, endpoints);
+  } catch (error) {
+    if (error instanceof AppError && error.status === 404) return null;
+    throw error;
+  }
+}
+
+export async function fetchTokenInfo(mint: string, endpoints: string[]): Promise<TokenInfo | null> {
+  const payload = await cgGetOrNull(`/onchain/networks/solana/tokens/${mint}/info`, endpoints);
+  if (!payload) return null;
+  return parseTokenInfo(payload);
+}
+
+export async function fetchTokenPools(mint: string, endpoints: string[]): Promise<PoolSnapshot[]> {
+  const payload = await cgGetOrNull(`/onchain/networks/solana/tokens/${mint}/pools?page=1`, endpoints);
+  if (!payload) return [];
+  return parsePools(payload);
 }

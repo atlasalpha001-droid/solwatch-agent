@@ -1,9 +1,12 @@
 import { isSolanaAddress, shortAddress } from "./address";
-import { fetchSolPrice, fetchTokenMetas, fetchTokenPrices } from "./coingecko";
+import { mapLimit } from "./async";
+import { fetchSolPrice, fetchTokenInfo, fetchTokenMetas, fetchTokenPools, fetchTokenPrices } from "./coingecko";
 import { getCoinGeckoConfig } from "./env";
 import { AppError } from "./errors";
-import { MAX_DIRECT_MINTS, MAX_WALLET_TOKENS } from "./limits";
+import { DETAIL_CONCURRENCY, MAX_DETAILED_TOKENS, MAX_DIRECT_MINTS, MAX_POOLS_KEPT, MAX_WALLET_TOKENS } from "./limits";
+import { evaluateHoldings } from "./rules";
 import { readWallet } from "./solana";
+import { summarize } from "./summary";
 import type { AnalyzeResult, Holding } from "./types";
 
 const NATIVE_SOL_MINT = "native-sol";
@@ -137,6 +140,15 @@ export async function analyzeWallet(body: unknown): Promise<AnalyzeResult> {
         foundOnCoinGecko: priceUsd != null,
         isNativeSol: true,
         imageUrl: null,
+        priceChangeH24Pct: null,
+        volumeH24Usd: null,
+        totalReserveUsd: null,
+        gtScore: null,
+        holdersCount: null,
+        top10Pct: null,
+        holderDistribution: null,
+        pools: [],
+        detailed: false,
       };
     }
 
@@ -156,8 +168,53 @@ export async function analyzeWallet(body: unknown): Promise<AnalyzeResult> {
       foundOnCoinGecko,
       isNativeSol: false,
       imageUrl: meta?.imageUrl ?? null,
+      priceChangeH24Pct: priced?.priceChangeH24Pct ?? null,
+      volumeH24Usd: priced?.volumeH24Usd ?? null,
+      totalReserveUsd: priced?.totalReserveUsd ?? null,
+      gtScore: null,
+      holdersCount: null,
+      top10Pct: null,
+      holderDistribution: null,
+      pools: [],
+      detailed: false,
     };
   });
+
+  const detailedMints = pickDetailedMints(holdings);
+  const foundSpl = holdings.filter((holding) => !holding.isNativeSol && holding.foundOnCoinGecko).length;
+  if (foundSpl > detailedMints.length) {
+    notes.push(
+      `Pool and holder checks ran for ${detailedMints.length} tokens. Every token still has a price, 24h change, volume, and reserve check.`,
+    );
+  }
+
+  const details = await mapLimit(detailedMints, DETAIL_CONCURRENCY, async (mint) => {
+    const [info, pools] = await Promise.all([
+      fetchTokenInfo(mint, endpoints),
+      fetchTokenPools(mint, endpoints),
+    ]);
+    return { mint, info, pools };
+  });
+
+  for (const detail of details) {
+    const holding = holdings.find((item) => item.mint === detail.mint && !item.isNativeSol);
+    if (!holding) continue;
+    holding.detailed = true;
+    if (detail.info) {
+      holding.foundOnCoinGecko = true;
+      if (holding.name === "Unknown token" && detail.info.name) holding.name = detail.info.name;
+      if (detail.info.symbol && holding.symbol === shortAddress(holding.mint)) holding.symbol = detail.info.symbol;
+      holding.gtScore = detail.info.gtScore;
+      holding.holdersCount = detail.info.holdersCount;
+      holding.top10Pct = detail.info.top10Pct;
+      holding.holderDistribution = detail.info.holderDistribution;
+      if (!holding.imageUrl && detail.info.imageUrl) holding.imageUrl = detail.info.imageUrl;
+    }
+    holding.pools = detail.pools
+      .slice()
+      .sort((a, b) => (b.reserveUsd ?? -1) - (a.reserveUsd ?? -1))
+      .slice(0, MAX_POOLS_KEPT);
+  }
 
   holdings.sort((a, b) => {
     if (a.isNativeSol !== b.isNativeSol) return a.isNativeSol ? -1 : 1;
@@ -173,12 +230,33 @@ export async function analyzeWallet(body: unknown): Promise<AnalyzeResult> {
     notes.push("The total only adds tokens that have both an amount and a CoinGecko price.");
   }
 
+  const alerts = evaluateHoldings(holdings);
+  const summary = await summarize(alerts, holdings.length);
+
   return {
     wallet,
     holdings,
+    alerts,
+    summary,
     endpoints,
     notes,
     checkedAt: new Date().toISOString(),
     totalValueUsd,
   };
+}
+
+function pickDetailedMints(holdings: Holding[]): string[] {
+  const candidates = holdings.filter((holding) => !holding.isNativeSol && holding.foundOnCoinGecko);
+  const mintChecks = candidates.filter((holding) => holding.amount == null);
+  const walletTokens = candidates
+    .filter((holding) => holding.amount != null)
+    .sort((a, b) => (b.valueUsd ?? 0) - (a.valueUsd ?? 0) || (b.amount ?? 0) - (a.amount ?? 0));
+  const chosen: string[] = [];
+  const seen = new Set<string>();
+  for (const holding of [...mintChecks, ...walletTokens]) {
+    if (seen.has(holding.mint) || chosen.length >= MAX_DETAILED_TOKENS) continue;
+    seen.add(holding.mint);
+    chosen.push(holding.mint);
+  }
+  return chosen;
 }

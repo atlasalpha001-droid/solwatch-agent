@@ -1,8 +1,8 @@
 # SolWatch Agent
 
-A small web app that reads a Solana wallet and prices its tokens with the CoinGecko Pro API. The API key stays on the server.
+A small web app that reads a Solana wallet, prices its tokens with the CoinGecko Pro API, and writes plain-English alerts. The API key stays on the server.
 
-This is step 1 of the CoinGecko Long Tail Solana hackathon build (AI Agents track): wallet balances and prices. Alerts and the dashboard come in the next steps.
+SolWatch reads a wallet, prices each token, then runs a small rules engine. Thresholds live in `src/lib/rules.config.ts`. If `OPENAI_API_KEY` is set, the server asks for a short neutral summary of the alerts. Otherwise it uses a template. There is no price prediction and no trade instruction.
 
 ## Setup
 
@@ -26,7 +26,7 @@ If the key is missing, the page shows an error and does not call CoinGecko.
 ## Scripts
 
 - `npm run dev` — local app
-- `npm test` — parser tests using saved fixtures (no API key)
+- `npm test` — parser and rules tests using saved fixtures (no API key)
 - `npm run build` — production build
 
 ## Not financial advice

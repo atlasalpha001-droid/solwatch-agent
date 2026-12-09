@@ -1,0 +1,34 @@
+{
+  "data": {
+    "id": "solana_8J69rbLTzWWgUJziFY8jeu5tDwEPBwUz4pKBMr5rpump",
+    "type": "token",
+    "attributes": {
+      "address": "8J69rbLTzWWgUJziFY8jeu5tDwEPBwUz4pKBMr5rpump",
+      "name": "Wojak",
+      "symbol": "WOJAK",
+      "decimals": 6,
+      "image_url": "https://example.com/wojak.png",
+      "coingecko_coin_id": "wojak-4",
+      "gt_score": 72.74778837438193,
+      "gt_score_details": {
+        "pool": 77.143,
+        "transaction": 64,
+        "creation": 100,
+        "info": 100,
+        "holders": 81.25
+      },
+      "holders": {
+        "count": 19901,
+        "distribution_percentage": {
+          "top_10": "32.9547",
+          "11_20": "7.1417",
+          "21_40": "9.5026",
+          "rest": "50.401"
+        },
+        "last_updated": "2026-09-29T03:08:40Z"
+      },
+      "mint_authority": "no",
+      "freeze_authority": "no"
+    }
+  }
+}

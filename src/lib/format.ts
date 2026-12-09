@@ -11,6 +11,12 @@ export function formatUsd(value: number | null): string {
   });
 }
 
+export function formatPct(value: number | null): string {
+  if (value == null || !Number.isFinite(value)) return "—";
+  const sign = value > 0 ? "+" : "";
+  return `${sign}${value.toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
+}
+
 export function formatAmount(value: number | null): string {
   if (value == null || !Number.isFinite(value)) return "—";
   return value.toLocaleString("en-US", { maximumFractionDigits: 6 });
