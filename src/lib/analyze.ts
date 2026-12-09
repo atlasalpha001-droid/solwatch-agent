@@ -1,6 +1,13 @@
 import { isSolanaAddress, shortAddress } from "./address";
 import { mapLimit } from "./async";
-import { fetchSolPrice, fetchTokenInfo, fetchTokenMetas, fetchTokenPools, fetchTokenPrices } from "./coingecko";
+import {
+  fetchSolPrice,
+  fetchTokenInfo,
+  fetchTokenMetas,
+  fetchTokenPools,
+  fetchTokenPrices,
+  type CallLog,
+} from "./coingecko";
 import { getCoinGeckoConfig } from "./env";
 import { AppError } from "./errors";
 import { DETAIL_CONCURRENCY, MAX_DETAILED_TOKENS, MAX_DIRECT_MINTS, MAX_POOLS_KEPT, MAX_WALLET_TOKENS } from "./limits";
@@ -113,12 +120,12 @@ export async function analyzeWallet(body: unknown): Promise<AnalyzeResult> {
 
   const splMints = positions.filter((position) => !position.isNativeSol).map((position) => position.mint);
   const needsSol = positions.some((position) => position.isNativeSol);
-  const endpoints: string[] = [];
+  const log: CallLog = { endpoints: [], usedCache: false, servedStale: false };
 
   const [solPrice, prices, metas] = await Promise.all([
-    needsSol ? fetchSolPrice(endpoints) : Promise.resolve(null),
-    splMints.length > 0 ? fetchTokenPrices(splMints, endpoints) : Promise.resolve(new Map()),
-    splMints.length > 0 ? fetchTokenMetas(splMints, endpoints) : Promise.resolve(new Map()),
+    needsSol ? fetchSolPrice(log) : Promise.resolve(null),
+    splMints.length > 0 ? fetchTokenPrices(splMints, log) : Promise.resolve(new Map()),
+    splMints.length > 0 ? fetchTokenMetas(splMints, log) : Promise.resolve(new Map()),
   ]);
 
   if (needsSol && solPrice == null) {
@@ -190,8 +197,8 @@ export async function analyzeWallet(body: unknown): Promise<AnalyzeResult> {
 
   const details = await mapLimit(detailedMints, DETAIL_CONCURRENCY, async (mint) => {
     const [info, pools] = await Promise.all([
-      fetchTokenInfo(mint, endpoints),
-      fetchTokenPools(mint, endpoints),
+      fetchTokenInfo(mint, log),
+      fetchTokenPools(mint, log),
     ]);
     return { mint, info, pools };
   });
@@ -229,6 +236,11 @@ export async function analyzeWallet(body: unknown): Promise<AnalyzeResult> {
   if (holdings.some((holding) => holding.valueUsd == null)) {
     notes.push("The total only adds tokens that have both an amount and a CoinGecko price.");
   }
+  if (log.servedStale) {
+    notes.push("CoinGecko rate limit reached. Saved data from the last few minutes is shown.");
+  } else if (log.usedCache) {
+    notes.push("Some CoinGecko responses came from a short server cache.");
+  }
 
   const alerts = evaluateHoldings(holdings);
   const summary = await summarize(alerts, holdings.length);
@@ -238,7 +250,8 @@ export async function analyzeWallet(body: unknown): Promise<AnalyzeResult> {
     holdings,
     alerts,
     summary,
-    endpoints,
+    endpoints: log.endpoints,
+    servedStale: log.servedStale,
     notes,
     checkedAt: new Date().toISOString(),
     totalValueUsd,

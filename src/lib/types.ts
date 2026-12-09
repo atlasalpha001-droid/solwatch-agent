@@ -56,6 +56,7 @@ export type AnalyzeResult = {
     source: "template" | "llm";
   };
   endpoints: string[];
+  servedStale: boolean;
   notes: string[];
   checkedAt: string;
   totalValueUsd: number | null;

@@ -1,6 +1,8 @@
+import { cacheGetFresh, cacheGetStale, cacheSet } from "./cache";
 import { getSolanaRpcUrl } from "./env";
 import { AppError } from "./errors";
 import { asNumber, asRecord } from "./json";
+import { CACHE_TTL } from "./limits";
 
 export const TOKEN_PROGRAM_ID = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
 export const TOKEN_2022_PROGRAM_ID = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
@@ -67,6 +69,10 @@ export function parseTokenAccountsResult(result: unknown): TokenBalance[] {
 }
 
 async function rpcCall(method: string, params: unknown[]): Promise<unknown> {
+  const cacheKey = `solana:${method}:${JSON.stringify(params)}`;
+  const fresh = cacheGetFresh<unknown>(cacheKey);
+  if (fresh !== undefined) return fresh;
+
   const url = getSolanaRpcUrl();
   let response: Response;
   try {
@@ -78,11 +84,21 @@ async function rpcCall(method: string, params: unknown[]): Promise<unknown> {
       signal: AbortSignal.timeout(20_000),
     });
   } catch {
+    const stale = cacheGetStale<unknown>(cacheKey);
+    if (stale !== undefined) return stale;
     throw new AppError("Could not reach the Solana RPC. Check SOLANA_RPC_URL and try again.", 502);
   }
 
   if (!response.ok) {
-    throw new AppError(`Solana RPC returned HTTP ${response.status}.`, 502);
+    const status = response.status === 429 ? 429 : 502;
+    const stale = cacheGetStale<unknown>(cacheKey);
+    if (stale !== undefined && (response.status === 429 || response.status >= 500)) return stale;
+    throw new AppError(
+      response.status === 429
+        ? "Solana RPC rate limit reached. Wait a minute and try again."
+        : `Solana RPC returned HTTP ${response.status}.`,
+      status,
+    );
   }
 
   let body: RpcResponse;
@@ -97,6 +113,7 @@ async function rpcCall(method: string, params: unknown[]): Promise<unknown> {
     throw new AppError(message, 502);
   }
 
+  cacheSet(cacheKey, body.result, CACHE_TTL.solanaMs);
   return body.result;
 }
 

@@ -19,3 +19,11 @@ export const DETAIL_CONCURRENCY = 3;
 
 /** Pools kept per token for the page and the rules. */
 export const MAX_POOLS_KEPT = 10;
+
+/** Short server cache so a refresh or a rate limit can reuse a recent response. */
+export const CACHE_TTL = {
+  priceMs: 60_000,
+  poolMs: 2 * 60_000,
+  infoMs: 10 * 60_000,
+  solanaMs: 30_000,
+} as const;

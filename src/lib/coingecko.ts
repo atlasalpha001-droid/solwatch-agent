@@ -1,7 +1,20 @@
+import { cacheGetFresh, cacheGetStale, cacheSet } from "./cache";
 import { getCoinGeckoConfig } from "./env";
 import { AppError } from "./errors";
 import { asNumber, asRecord } from "./json";
-import { TOKEN_MULTI_BATCH, TOKEN_PRICE_BATCH } from "./limits";
+import { CACHE_TTL, TOKEN_MULTI_BATCH, TOKEN_PRICE_BATCH } from "./limits";
+
+export type CallLog = {
+  endpoints: string[];
+  usedCache: boolean;
+  servedStale: boolean;
+};
+
+function ttlForPath(pathname: string): number {
+  if (pathname.endsWith("/info")) return CACHE_TTL.infoMs;
+  if (pathname.includes("/pools")) return CACHE_TTL.poolMs;
+  return CACHE_TTL.priceMs;
+}
 
 export type TokenPrice = {
   priceUsd: number;
@@ -53,11 +66,17 @@ function chunks<T>(items: T[], size: number): T[][] {
   return groups;
 }
 
-export async function cgGet(pathWithQuery: string, endpoints: string[]): Promise<unknown> {
+export async function cgGet(pathWithQuery: string, log: CallLog): Promise<unknown> {
   const { apiKey, baseUrl } = getCoinGeckoConfig();
   const path = pathWithQuery.startsWith("/") ? pathWithQuery : `/${pathWithQuery}`;
   const pathname = path.split("?")[0] ?? path;
-  endpoints.push(pathname);
+  const cacheKey = `cg:${path}`;
+  const fresh = cacheGetFresh<unknown>(cacheKey);
+  if (fresh !== undefined) {
+    log.endpoints.push(pathname);
+    log.usedCache = true;
+    return fresh;
+  }
 
   let response: Response;
   try {
@@ -81,6 +100,13 @@ export async function cgGet(pathWithQuery: string, endpoints: string[]): Promise
     );
   }
   if (response.status === 429) {
+    const stale = cacheGetStale<unknown>(cacheKey);
+    if (stale !== undefined) {
+      log.endpoints.push(pathname);
+      log.usedCache = true;
+      log.servedStale = true;
+      return stale;
+    }
     throw new AppError("CoinGecko rate limit reached. Wait a minute and try again.", 429);
   }
   if (!response.ok) {
@@ -88,7 +114,10 @@ export async function cgGet(pathWithQuery: string, endpoints: string[]): Promise
   }
 
   try {
-    return await response.json();
+    const body: unknown = await response.json();
+    cacheSet(cacheKey, body, ttlForPath(pathname));
+    log.endpoints.push(pathname);
+    return body;
   } catch {
     throw new AppError(`CoinGecko returned a non-JSON response for ${pathname}.`, 502);
   }
@@ -216,21 +245,21 @@ export function parseTokenMetas(payload: unknown): Map<string, TokenMeta> {
   return metas;
 }
 
-export async function fetchSolPrice(endpoints: string[]): Promise<number | null> {
-  const payload = await cgGet("/simple/price?ids=solana&vs_currencies=usd", endpoints);
+export async function fetchSolPrice(log: CallLog): Promise<number | null> {
+  const payload = await cgGet("/simple/price?ids=solana&vs_currencies=usd", log);
   return parseSimplePrice(payload);
 }
 
 export async function fetchTokenPrices(
   mints: string[],
-  endpoints: string[],
+  log: CallLog,
 ): Promise<Map<string, TokenPrice>> {
   const prices = new Map<string, TokenPrice>();
   for (const group of chunks(mints, TOKEN_PRICE_BATCH)) {
     const path =
       `/onchain/simple/networks/solana/token_price/${group.join(",")}` +
       "?include_24hr_vol=true&include_24hr_price_change=true&include_total_reserve_in_usd=true";
-    const payload = await cgGet(path, endpoints);
+    const payload = await cgGet(path, log);
     for (const [address, price] of parseTokenPrices(payload)) {
       prices.set(address, price);
     }
@@ -240,12 +269,12 @@ export async function fetchTokenPrices(
 
 export async function fetchTokenMetas(
   mints: string[],
-  endpoints: string[],
+  log: CallLog,
 ): Promise<Map<string, TokenMeta>> {
   const metas = new Map<string, TokenMeta>();
   for (const group of chunks(mints, TOKEN_MULTI_BATCH)) {
     const path = `/onchain/networks/solana/tokens/multi/${group.join(",")}`;
-    const payload = await cgGet(path, endpoints);
+    const payload = await cgGet(path, log);
     for (const [address, meta] of parseTokenMetas(payload)) {
       metas.set(address, meta);
     }
@@ -253,23 +282,23 @@ export async function fetchTokenMetas(
   return metas;
 }
 
-async function cgGetOrNull(pathWithQuery: string, endpoints: string[]): Promise<unknown | null> {
+async function cgGetOrNull(pathWithQuery: string, log: CallLog): Promise<unknown | null> {
   try {
-    return await cgGet(pathWithQuery, endpoints);
+    return await cgGet(pathWithQuery, log);
   } catch (error) {
     if (error instanceof AppError && error.status === 404) return null;
     throw error;
   }
 }
 
-export async function fetchTokenInfo(mint: string, endpoints: string[]): Promise<TokenInfo | null> {
-  const payload = await cgGetOrNull(`/onchain/networks/solana/tokens/${mint}/info`, endpoints);
+export async function fetchTokenInfo(mint: string, log: CallLog): Promise<TokenInfo | null> {
+  const payload = await cgGetOrNull(`/onchain/networks/solana/tokens/${mint}/info`, log);
   if (!payload) return null;
   return parseTokenInfo(payload);
 }
 
-export async function fetchTokenPools(mint: string, endpoints: string[]): Promise<PoolSnapshot[]> {
-  const payload = await cgGetOrNull(`/onchain/networks/solana/tokens/${mint}/pools?page=1`, endpoints);
+export async function fetchTokenPools(mint: string, log: CallLog): Promise<PoolSnapshot[]> {
+  const payload = await cgGetOrNull(`/onchain/networks/solana/tokens/${mint}/pools?page=1`, log);
   if (!payload) return [];
   return parsePools(payload);
 }
